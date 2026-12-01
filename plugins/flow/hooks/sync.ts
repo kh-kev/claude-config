@@ -50,6 +50,8 @@ export const SECRET_PROBLEM = 'looks like a secret: list it under env: and use {
 
 // Module state. configureSync clears it on every (re)load.
 let flowsDir = '~/Documents/flows'
+/** The backgroundSync setting: off, GitLab is fetched only when asked (sync_status, pull_changes). */
+let isBackground = false
 /** The 5-minute fetch: one at a time, or each session.start (a /clear, a resume) would add another. */
 let fetchTimer: Timer | undefined
 let firstTimer: Timer | undefined
@@ -482,11 +484,23 @@ export async function syncCycle($: $, isFirst: boolean): Promise<boolean> {
 /**
  * Starts the background fetch: once shortly after the session starts (with an
  * auto-pull, then `onPulled` when it pulled), then every 5 minutes. The last
- * start's timers are cancelled first.
+ * start's timers are cancelled first. When backgroundSync is off, the same
+ * timers run only the local check (git status, no fetch), so the hub still sees
+ * the person's own changes.
  */
 export function startSync($: $, onPulled: () => Promise<unknown>): void {
   firstTimer?.cancel()
   fetchTimer?.cancel()
+  if (!isBackground) {
+    const check = () => void refreshSync($).catch(() => undefined)
+    try {
+      firstTimer = $.clock.after(FIRST_FETCH_MS, check)
+      fetchTimer = $.clock.every(FETCH_MS, check)
+    } catch {
+      // No timer here (a test kit): status is checked when asked.
+    }
+    return
+  }
   const first = () => syncCycle($, true).then(isPulled => (isPulled ? onPulled() : undefined))
   try {
     firstTimer = $.clock.after(FIRST_FETCH_MS, () => void first().catch(() => undefined))
@@ -501,6 +515,8 @@ export function startSync($: $, onPulled: () => Promise<unknown>): void {
 
 /** sync_status's answer, JSON: each repo checked now, its changes grouped by workflow or view. */
 export async function syncStatusText($: $): Promise<string> {
+  // Without the background fetch, behind and ahead are only as fresh as a fetch now.
+  if (!isBackground) await syncCycle($, false)
   const all = await refreshSync($)
   const repos = Object.values(all).map(s => {
     const changes: Record<string, string[]> = {}
@@ -526,7 +542,7 @@ export async function registerSyncTools($: $): Promise<void> {
   await $.tool.register({
     name: 'sync_status',
     description:
-      'The team sync state of the flow workflows: the flows folder (when it is a git repo) and each git source in flows.yaml. For each repo: its branch and default branch, how many commits it is behind and ahead of GitLab (as of the last background fetch, every 5 minutes), ' +
+      'The team sync state of the flow workflows: the flows folder (when it is a git repo) and each git source in flows.yaml. For each repo: its branch and default branch, how many commits it is behind and ahead of GitLab (fetched now, or as of the last background fetch when backgroundSync is on), ' +
       'its uncommitted changes grouped by workflow or view, its Shares whose merge requests have not merged yet, and the last error. Returns JSON. Use it when the user asks what changed, what is not shared yet, or whether they are up to date.',
     inputSchema: { type: 'object', properties: {} },
   })
@@ -575,8 +591,8 @@ export async function shareText($: $, name: string, message: string): Promise<st
   return [`Shared ${repo.title} to branch ${r.branch}.`, r.url ? `Merge request: ${r.url}` : '', r.note ? `Note: ${r.note}` : ''].filter(Boolean).join('\n')
 }
 
-/** Takes the runner's flows folder and clears what the last load kept (its timers included). */
-export function configureSync(workflowsDir: string): void {
+/** Takes the runner's flows folder and the backgroundSync setting, and clears what the last load kept (its timers included). */
+export function configureSync(workflowsDir: string, background = false): void {
   firstTimer?.cancel()
   fetchTimer?.cancel()
   firstTimer = undefined
@@ -586,4 +602,5 @@ export function configureSync(workflowsDir: string): void {
   pullErrors.clear()
   headTried.clear()
   flowsDir = workflowsDir
+  isBackground = background
 }

@@ -34,6 +34,8 @@ The plugin ships:
 
 `/flowboard` lists and runs workflows defined in `flow.yaml` files. See the flows repo README for the format.
 
+Team workflows are fetched from GitLab only when you ask (Pull, or sync status). To fetch them in the background instead (a second after each session starts, pulling what is behind, then every 5 minutes), set the plugin's **Background sync** option to `on`.
+
 ## Credits
 
 Forked from savvy-flow and savvy-progress in johnnyvizz/claude-kit (MIT). See `LICENSE`.

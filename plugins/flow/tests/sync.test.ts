@@ -425,7 +425,7 @@ test('a pending Share is pruned once its commit is upstream', async ($, on) => {
 // ---------------------------------------------------------------------------
 // The background fetch
 
-test('background fetch: one timer however many session starts; the first auto-pulls only a repo on its default branch', async ($, on) => {
+test('background fetch: one timer however many session starts; the first auto-pulls only a repo on its default branch', { options: { backgroundSync: 'on' } }, async ($, on) => {
   const w = world(on, {
     files: { [`${FLOWS}/.git/HEAD`]: 'x', [`${FLOWS}/flows.yaml`]: SOURCES, [`${TEAM}/.git/HEAD`]: 'x' },
     repos: { [FLOWS]: repoOf({ behind: 2 }), [TEAM]: repoOf({ branch: 'feature', behind: 3 }) },
@@ -451,6 +451,26 @@ test('background fetch: one timer however many session starts; the first auto-pu
   expect(pulls()).toHaveLength(1)
 })
 
+test('background sync off (the default): no fetch or pull at session start or after; sync_status fetches when asked', async ($, on) => {
+  const w = world(on, {
+    files: { [`${FLOWS}/.git/HEAD`]: 'x', [`${FLOWS}/flows.yaml`]: SOURCES, [`${TEAM}/.git/HEAD`]: 'x' },
+    repos: { [FLOWS]: repoOf({ behind: 2 }), [TEAM]: repoOf() },
+  })
+  await begin($)
+  await w.clock.advance(1_000)
+  await w.clock.advance(5 * 60_000)
+  const fetches = () => w.git.filter(g => g.argv[0] === 'fetch')
+  expect(fetches()).toHaveLength(0)
+  expect(w.git.filter(g => g.argv[0] === 'pull')).toHaveLength(0)
+  // The local check still runs, so the hub's strip shows changes.
+  expect(w.ran(FLOWS)).toContainEqual(['status', '--porcelain=v1', '-uall', '-z'])
+
+  await call($, 'sync_status')
+  expect(fetches().map(g => g.cwd)).toEqual([FLOWS, TEAM])
+  // Asking never pulls.
+  expect(w.git.filter(g => g.argv[0] === 'pull')).toHaveLength(0)
+})
+
 // ---------------------------------------------------------------------------
 // Default branch, worktrees, conflicts, old pending Shares
 
@@ -472,7 +492,7 @@ test('default branch: no origin/HEAD falls back to origin/main or origin/master;
   expect(w.ran(FLOWS, mark).map(a => a[0])).not.toContain('push')
 })
 
-test('default branch: the fetch runs remote set-head origin --auto once per repo when origin/HEAD is unset', async ($, on) => {
+test('default branch: the fetch runs remote set-head origin --auto once per repo when origin/HEAD is unset', { options: { backgroundSync: 'on' } }, async ($, on) => {
   const flows = repoOf({ hasOriginHead: false, remoteBranches: [], setHeadTo: 'develop', branch: 'develop', behind: 1 })
   const team = repoOf({ hasOriginHead: false, remoteBranches: ['main'] })
   const w = world(on, { files: { [`${FLOWS}/.git/HEAD`]: 'x', [`${FLOWS}/flows.yaml`]: SOURCES, [`${TEAM}/.git/HEAD`]: 'x' }, repos: { [FLOWS]: flows, [TEAM]: team } })

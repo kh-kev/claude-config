@@ -34,6 +34,16 @@
         "always",
         "flow"
       ]
+    },
+    "backgroundSync": {
+      "type": "string",
+      "title": "Background sync",
+      "description": "off: fetch the team's workflows from GitLab only when asked (Pull, or sync status); on: fetch a second after each session starts (pulling what is behind) and every 5 minutes.",
+      "default": "off",
+      "options": [
+        "off",
+        "on"
+      ]
     }
   }
 }

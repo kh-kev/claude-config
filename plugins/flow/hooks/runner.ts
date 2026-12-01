@@ -2323,7 +2323,7 @@ export function registerRunner(on: Parameters<Register>[0], options: Record<stri
   isHydrated = false
   sessionCwd = undefined
   workflowsDir = typeof options.workflowsDir === 'string' && options.workflowsDir.trim() ? options.workflowsDir.trim() : '~/Documents/flows'
-  configureSync(workflowsDir)
+  configureSync(workflowsDir, options.backgroundSync === 'on')
 
   // progress.tsx hooks session.start and turn.complete without a matcher, and a
   // plugin may do that once per event: these matchers name every case, so the
@@ -2346,7 +2346,7 @@ export function registerRunner(on: Parameters<Register>[0], options: Record<stri
     } catch {
       // No timer here (a test kit): the hub's shimmer stands still.
     }
-    // The team sync's fetch, in the background: a second later, then every 5 minutes.
+    // The team sync's fetch, in the background when backgroundSync is on: a second later, then every 5 minutes.
     startSync($, () => refreshWorkflows($))
     return started
   })

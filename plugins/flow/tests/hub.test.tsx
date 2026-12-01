@@ -1192,7 +1192,7 @@ for (const surface of SURFACES) {
       { [FLOWS]: repo },
     )
     await begin($, surface)
-    // The first background fetch, a second after the session starts.
+    // The first sync check, a second after the session starts.
     await w.clock.advance(1_000)
     await w.clock.settle()
     const ui = await $.ui.mount({ ...PANE, surface })
