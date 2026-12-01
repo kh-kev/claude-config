@@ -1335,6 +1335,17 @@ export function registerHub(on: Parameters<Register>[0], options: Record<string,
         <Box key="actions" flexDirection="row" gap={1} flexWrap="wrap" paddingTop={isDesktop && wf.inputs.length ? 'xs' : 0}>
           <Button key="run-workflow" variant="primary" onPress={() => void runWorkflow(wf)}>Run workflow</Button>
           <Button key="ask-change" onPress={() => fillPrompt(`Change the flow workflow "${wf.title}" (${tildify(f.dir, home)}/flow.yaml): `)}>Ask Claude to change it</Button>
+          {/* Hosts without an Input element (the terminal) show fields as read-only text, so hand the inputs to Claude instead. */}
+          {!Input && wf.inputs.length
+            ? (
+                <Button
+                  key="ask-fill"
+                  onPress={() => fillPrompt(`Run the flow workflow "${wf.title}" (${wf.id}) with these inputs: ${wf.inputs.map(i => `${i.id} (${i.label}${i.required ? ', required' : ''}) = ${values[i.id] || '—'}`).join('; ')}. Fill in: `)}
+                >
+                  Ask Claude to fill inputs
+                </Button>
+              )
+            : null}
           {ai > 0 && doneRun
             ? (
                 <Button
